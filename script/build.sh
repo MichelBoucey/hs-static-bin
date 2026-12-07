@@ -9,13 +9,16 @@ cd cloned-repo/$HASKELL_CABAL_SUB_PROJECT
 
 cabal update
 
-# The just-built static binary artifact
-# have to be copied to /tmp/bin/
+cabal configure --ghc-option=-O2 \
+                --ghc-option=-split-sections \
+                --ghc-option=-fPIC
+
 cabal --enable-executable-static \
+      --disable-documentation \
       --overwrite-policy=always \
       --install-method=copy \
-      --installdir=/tmp/bin \
+      --installdir=/tmp/target \
       install
 
 # Set the right ownership
-chown $CURUID:$CURGID /tmp/bin/*
+chown $CURUID:$CURGID /tmp/target/*
