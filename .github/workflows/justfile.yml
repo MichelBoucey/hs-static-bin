@@ -4,7 +4,7 @@ on:
   push:
 
 env:
-  HASKELL_CABAL_VERSION: '3.16.1.0'
+  HASKELL_CABAL_VERSION: '3.18.1.0'
   HASKELL_GHC_VERSION: '9.14.1'
   HASKELL_GIT_REPO_URL: 'https://github.com/MichelBoucey/Spintax'
   HASKELL_CABAL_SUB_PROJECT: 'spintax-cli'
@@ -27,3 +27,6 @@ jobs:
 
     - name: Build Haskell binary artifact for the given Haskell Git repo 
       run: just build
+
+    - name: Verify the built artifact is statically linked
+      run: just verify

@@ -13,9 +13,13 @@ Usage:
    show-env-vars    Show hs-static-bin environment variables settings
    envrc            Create a .envrc for hs-static-bin environment variables
    image            Build hs-static-bin Docker image
+   image-info       Show the hs-static-bin Docker image labels
    pull-image       Get pre-built hs-static-bin Docker image
    build            Build an Haskell static binary
+   binary           Alias of build (deprecated)
+   verify           Verify that built artifacts are statically linked
    clean            Remove target/ where Haskell binary artifacts are delivered
+   clean-cache      Remove the hs-static-bin Cabal cache volume
    docker-clean     Remove hs-static-bin image and containers from Docker
    clean-all        Clean and docker-clean combined
    version          Show version
@@ -50,7 +54,19 @@ For a `monorepo` (`cabal.project`), you have to add:
 
 _N.B._: `GHC` and `Cabal` versions are those supported by `GHCup` at build time.
 
-### 3.2. Check the hs-static-bin environment variables
+### 3.2. Optional build environment variables
+
+The following environment variables are optional:
+
+- `HASKELL_GIT_REF`: the Git branch, tag or commit to build. Defaults to the repository default branch.
+- `HASKELL_GIT_SHALLOW`: when set, use a shallow clone (`--depth 1`). This only works with a branch or tag, not with an arbitrary commit.
+- `HASKELL_CABAL_EXE`: a Cabal executable target to install (for example `spintax-cli:exe:spintax`). Defaults to all executables.
+- `HASKELL_CABAL_FLAGS`: extra flags passed to `cabal configure`.
+- `HASKELL_KEEP_TARGET`: when set, keep the existing `target/` artifacts instead of clearing them before a build.
+- `HASKELL_SKIP_VERIFY`: when set, skip the static-link verification performed at the end of `just build`.
+- `HASKELL_CABAL_CACHE`: when set, reuse a Cabal cache volume between builds to speed up dependency downloads.
+
+### 3.3. Check the hs-static-bin environment variables
 
 You can check the `hs-static-bin` environment:
 
@@ -62,7 +78,7 @@ HASKELL_GIT_REPO_URL=https://github.com/ndmitchell/ghcid
 HASKELL_CABAL_SUB_PROJECT=
 ```
 
-### 3.3. Create a hs-static-bin .envrc file
+### 3.4. Create a hs-static-bin .envrc file
 
 _Optionally_, based upon the `hs-static-bin` env vars currently exported, one can create a corresponding `.envrc` file.
 
@@ -100,6 +116,12 @@ _N.B._: if the `hs-static-bin` Docker image you need is missing, [open an issue]
 [user@box hs-static-bin] $ just image
 ```
 
+The image is labelled with its embedded GHC and Cabal versions. You can check them with:
+
+```
+[user@box hs-static-bin] $ just image-info
+```
+
 ## 5. Launch the Haskell binary artifact build
 
 ```
@@ -113,6 +135,16 @@ Once the build process is finished, one can find the Haskell stripped binary art
 ghcid
 ```
 
+The `target/` folder is cleared before each build, so that a failed build cannot be mistaken for a successful one. Set `HASKELL_KEEP_TARGET=1` to keep previous artifacts.
+
+At the end of a successful build, `hs-static-bin` checks that each artifact is statically linked and fails otherwise. You can run this check separately with:
+
+```
+[user@box hs-static-bin] $ just verify
+```
+
+_N.B._ : the legacy `static-bin/` folder is no longer moved to `target/` automatically. Move or remove it manually.
+
 _N.B._ : If needed, between your tries to get a build success, you can tweak and edit the `script/build.sh`. You won't have to rebuild the `hs-static-bin` Docker image with `just image`, because the `build.sh` script is dynamically mounted during the running of a `hs-static-bin` container, so that it can be rewritten between tries.
 
 ## 6. Cleanup Docker from hs-static-bin image and containers
@@ -123,12 +155,19 @@ _N.B._ : If needed, between your tries to get a build success, you can tweak and
 
 _N.B._: Cleans only objects with the current GHC version tag.
 
+If you used `HASKELL_CABAL_CACHE`, you can remove the cached Cabal volume with:
+
+```
+[user@box hs-static-bin] $ just clean-cache
+```
+
 ## 7. In brief, how to test and check hs-static-bin ?
 
 - Clone this repo
 - Set properly and export `HASKELL_CABAL_VERSION`, `HASKELL_GHC_VERSION`, `HASKELL_GIT_REPO_URL` and, when necessary, `HASKELL_CABAL_SUB_PROJECT`
 - Run `just pull-image` or `just image`
-- Run `just binary`
+- Run `just build`
+- Run `just verify` (also done automatically by `just build`) to check that the artifact is statically linked
 - Run `ldd` against the just-built binary artifact delivered in `target/` to check and ensure that it has no library dependencies.
 - Run the just built binary artifact to check that the command is usable.
 
